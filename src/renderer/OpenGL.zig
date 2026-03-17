@@ -170,9 +170,10 @@ pub fn surfaceInit(surface: *apprt.Surface) !void {
         => try prepareContext(null),
 
         apprt.embedded => {
-            // TODO(mitchellh): this does nothing today to allow libghostty
-            // to compile for OpenGL targets but libghostty is strictly
-            // broken for rendering on this platforms.
+            // The host must ensure a valid OpenGL context is current
+            // before calling surface init (e.g., via GLArea.make_current()).
+            // We load GL function pointers from the current context.
+            try prepareContext(null);
         },
     }
 

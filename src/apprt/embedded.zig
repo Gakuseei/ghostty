@@ -26,6 +26,11 @@ const log = std.log.scoped(.embedded_window);
 pub const resourcesDir = internal_os.resourcesDir;
 
 pub const App = struct {
+    /// On Linux with OpenGL, draws must happen on the app/main thread
+    /// because the host's GL context (e.g., GTK GLArea) is only valid there.
+    /// On macOS with Metal, this is not needed since Metal handles threading.
+    pub const must_draw_from_app_thread = builtin.target.os.tag == .linux;
+
     /// Because we only expect the embedding API to be used in embedded
     /// environments, the options are extern so that we can expose it
     /// directly to a C callconv and not pay for any translation costs.
@@ -342,6 +347,7 @@ pub const App = struct {
 pub const Platform = union(PlatformTag) {
     macos: MacOS,
     ios: IOS,
+    linux: Linux,
 
     // If our build target for libghostty is not darwin then we do
     // not include macos support at all.
@@ -355,6 +361,10 @@ pub const Platform = union(PlatformTag) {
         uiview: objc.Object,
     } else void;
 
+    /// Linux platform. The host is responsible for ensuring a valid
+    /// OpenGL context is current before calling surface init and draw.
+    pub const Linux = struct {};
+
     // The C ABI compatible version of this union. The tag is expected
     // to be stored elsewhere.
     pub const C = extern union {
@@ -364,6 +374,10 @@ pub const Platform = union(PlatformTag) {
 
         ios: extern struct {
             uiview: ?*anyopaque,
+        },
+
+        linux: extern struct {
+            reserved: ?*anyopaque,
         },
     };
 
@@ -384,6 +398,8 @@ pub const Platform = union(PlatformTag) {
                     break :ios error.UIViewMustBeSet);
                 break :ios .{ .ios = .{ .uiview = uiview } };
             } else error.UnsupportedPlatform,
+
+            .linux => if (builtin.target.os.tag == .linux) .{ .linux = .{} } else error.UnsupportedPlatform,
         };
     }
 };
@@ -394,6 +410,7 @@ pub const PlatformTag = enum(c_int) {
 
     macos = 1,
     ios = 2,
+    linux = 3,
 };
 
 pub const EnvVar = extern struct {
@@ -790,7 +807,13 @@ pub const Surface = struct {
     }
 
     pub fn draw(self: *Surface) void {
-        self.core_surface.draw() catch |err| {
+        // Use drawFrame(false) instead of the sync draw() path.
+        // CoreSurface.draw() calls drawFrame(true), which on size changes
+        // re-presents the last (stale) frame to avoid blank flashes during
+        // macOS CoreAnimation resize. On Linux/GTK, this prevents the
+        // renderer from ever updating to the new size. Using false lets
+        // the renderer detect the new GL viewport and resize its FBO.
+        self.core_surface.renderer.drawFrame(false) catch |err| {
             log.err("error in draw err={}", .{err});
             return;
         };
