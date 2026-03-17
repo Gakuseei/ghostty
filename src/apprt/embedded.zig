@@ -1754,6 +1754,25 @@ pub const CAPI = struct {
         surface.refresh();
     }
 
+    /// Notify the surface that its display/GL context is about to be
+    /// destroyed (e.g., GTK GLArea unrealize during reparenting).
+    /// This deinitializes GL resources (FBOs, shaders) while preserving
+    /// the terminal/pty state. The host MUST make the GL context current
+    /// before calling this.
+    export fn ghostty_surface_display_unrealized(surface: *Surface) void {
+        surface.core_surface.renderer.displayUnrealized();
+    }
+
+    /// Notify the surface that a new display/GL context is now available
+    /// (e.g., GTK GLArea re-realize after reparenting). This reinitializes
+    /// GL resources (reloads GLAD, recompiles shaders, recreates FBOs).
+    /// The host MUST make the new GL context current before calling this.
+    export fn ghostty_surface_display_realized(surface: *Surface) void {
+        surface.core_surface.renderer.displayRealized() catch |err| {
+            log.err("error in displayRealized err={}", .{err});
+        };
+    }
+
     /// Tell the surface that it needs to schedule a render
     /// call as soon as possible (NOW if possible).
     export fn ghostty_surface_draw(surface: *Surface) void {
