@@ -62,6 +62,7 @@ extension Ghostty {
                 supports_selection_clipboard: true,
                 wakeup_cb: { userdata in App.wakeup(userdata) },
                 action_cb: { app, target, action in App.action(app!, target: target, action: action) },
+                clipboard_has_text_cb: { userdata, loc in App.clipboardHasText(userdata, location: loc) },
                 read_clipboard_cb: { userdata, loc, state in App.readClipboard(userdata, location: loc, state: state) },
                 confirm_read_clipboard_cb: { userdata, str, state, request in App.confirmReadClipboard(userdata, string: str, state: state, request: request ) },
                 write_clipboard_cb: { userdata, loc, content, len, confirm in
@@ -265,6 +266,10 @@ extension Ghostty {
 
         static func wakeup(_ userdata: UnsafeMutableRawPointer?) {}
         static func action(_ app: ghostty_app_t, target: ghostty_target_s, action: ghostty_action_s) -> Bool { return false }
+        static func clipboardHasText(
+            _ userdata: UnsafeMutableRawPointer?,
+            location: ghostty_clipboard_e
+        ) -> Bool { false }
         static func readClipboard(
             _ userdata: UnsafeMutableRawPointer?,
             location: ghostty_clipboard_e,
@@ -319,6 +324,15 @@ extension Ghostty {
             NotificationCenter.default.post(name: Notification.ghosttyCloseSurface, object: surface, userInfo: [
                 "process_alive": processAlive,
             ])
+        }
+
+        static func clipboardHasText(
+            _ userdata: UnsafeMutableRawPointer?,
+            location: ghostty_clipboard_e
+        ) -> Bool {
+            guard let pasteboard = NSPasteboard.ghostty(location) else { return false }
+            let textTypes: [NSPasteboard.PasteboardType] = [.string, .init("public.utf8-plain-text")]
+            return pasteboard.availableType(from: textTypes) != nil
         }
 
         static func readClipboard(_ userdata: UnsafeMutableRawPointer?, location: ghostty_clipboard_e, state: UnsafeMutableRawPointer?) {

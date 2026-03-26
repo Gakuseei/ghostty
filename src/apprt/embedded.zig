@@ -55,6 +55,11 @@ pub const App = struct {
         /// Callback called to handle an action.
         action: *const fn (*App, apprt.Target.C, apprt.Action.C) callconv(.c) bool,
 
+        /// Return true when the requested clipboard currently exposes text.
+        /// This lets paste keybinds fall through when the clipboard only has
+        /// non-text content such as images.
+        clipboard_has_text: ?*const fn (SurfaceUD, c_int) callconv(.c) bool = null,
+
         /// Read the clipboard value. The return value must be preserved
         /// by the host until the next call. If there is no valid clipboard
         /// value then this should return null.
@@ -714,6 +719,14 @@ pub const Surface = struct {
         clipboard_type: apprt.Clipboard,
         state: apprt.ClipboardRequest,
     ) !bool {
+        if (state == .paste) {
+            const has_text = if (self.app.opts.clipboard_has_text) |cb|
+                cb(self.userdata, @intCast(@intFromEnum(clipboard_type)))
+            else
+                true;
+            if (!has_text) return false;
+        }
+
         // We need to allocate to get a pointer to store our clipboard request
         // so that it is stable until the read_clipboard callback and call
         // complete_clipboard_request. This sucks but clipboard requests aren't
@@ -729,8 +742,6 @@ pub const Surface = struct {
             state_ptr,
         );
 
-        // Embedded apprt can't synchronously check clipboard content types,
-        // so we always return true to indicate the request was started.
         return true;
     }
 

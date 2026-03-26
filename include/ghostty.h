@@ -975,6 +975,8 @@ typedef void (*ghostty_runtime_wakeup_cb)(void*);
 typedef void (*ghostty_runtime_read_clipboard_cb)(void*,
                                                   ghostty_clipboard_e,
                                                   void*);
+typedef bool (*ghostty_runtime_clipboard_has_text_cb)(void*,
+                                                      ghostty_clipboard_e);
 typedef void (*ghostty_runtime_confirm_read_clipboard_cb)(
     void*,
     const char*,
@@ -995,6 +997,7 @@ typedef struct {
   bool supports_selection_clipboard;
   ghostty_runtime_wakeup_cb wakeup_cb;
   ghostty_runtime_action_cb action_cb;
+  ghostty_runtime_clipboard_has_text_cb clipboard_has_text_cb;
   ghostty_runtime_read_clipboard_cb read_clipboard_cb;
   ghostty_runtime_confirm_read_clipboard_cb confirm_read_clipboard_cb;
   ghostty_runtime_write_clipboard_cb write_clipboard_cb;
